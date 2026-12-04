@@ -1,0 +1,162 @@
+@import "tailwindcss";
+
+/* Design tokens — see DESIGN.md.
+   Helvetica Now Display (paid) → Inter Tight. Garamond Narrow → EB Garamond.
+   Noto Sans Devanagari covers Hindi in both stacks. */
+@theme {
+  --color-ink: #000000;          /* primary / on-surface */
+  --color-paper: #ffffff;        /* secondary / surface */
+  --color-line: #e5e7eb;         /* tertiary / border */
+  --color-muted: #525252;        /* secondary text, derived from primary (7.8:1) */
+  --color-error: #d92d20;
+
+  --font-sans: var(--font-inter-tight), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-garamond), var(--font-devanagari), Georgia, serif;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+}
+
+:root {
+  --space-xs: 6px;
+  --space-sm: 20px;
+  --space-md: 50px;
+  --space-lg: 120px;
+  --space-xl: 182px;
+  --gutter: clamp(16px, 4vw, 50px);
+}
+
+/* Typography scale (DESIGN.md), fluid on small screens */
+@utility type-display {
+  font-size: clamp(3.25rem, 10vw, 8rem);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+@utility type-lg {
+  font-size: clamp(2.5rem, 6.5vw, 5.25rem);
+  line-height: 1.2;
+  font-weight: 400;
+}
+@utility type-md {
+  font-size: clamp(2rem, 4.5vw, 3.4375rem);
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0.14px;
+}
+@utility type-sm {
+  font-size: clamp(1.625rem, 3vw, 2.25rem);
+  line-height: 1.19;
+  font-weight: 400;
+}
+@utility type-body-lg {
+  font-size: clamp(1.1875rem, 1.6vw, 1.5rem);
+  line-height: 1.5;
+  letter-spacing: 0.24px;
+}
+@utility type-body {
+  font-size: 1rem;
+  line-height: 1.5;
+  letter-spacing: 0.16px;
+}
+@utility type-body-sm {
+  font-size: 0.875rem;
+  line-height: 1.43;
+  letter-spacing: 0.12px;
+}
+@utility type-label {
+  font-size: 0.875rem;
+  line-height: 1.43;
+  letter-spacing: 0.08px;
+}
+@utility type-caption {
+  font-size: 0.75rem;
+  line-height: 1.33;
+  font-weight: 500;
+  letter-spacing: 0.08px;
+}
+
+/* Components */
+@utility btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 1rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+  &:hover { opacity: 0.8; }
+}
+@utility btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-ink);
+  color: var(--color-ink);
+  font-size: 1rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  transition: background-color 0.2s, color 0.2s;
+  &:hover { background: var(--color-ink); color: var(--color-paper); }
+}
+@utility link-underline {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  &:hover { text-decoration-thickness: 2px; }
+}
+@utility chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  line-height: 1.43;
+  white-space: nowrap;
+}
+@utility field {
+  height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: 1rem;
+  &::placeholder { color: var(--color-muted); }
+  &:focus { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+}
+@utility shell {
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Devanagari needs more room than Latin */
+  :lang(hi) { line-height: 1.7; }
+  :lang(hi) h1, :lang(hi) h2, :lang(hi) h3 { line-height: 1.35; }
+  /* The serif accent has no Devanagari; avoid a synthetic slant on Hindi text */
+  :lang(hi) .italic { font-style: normal; }
+  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+  ::selection { background: var(--color-ink); color: var(--color-paper); }
+}

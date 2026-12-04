@@ -1,0 +1,152 @@
+{
+  "meta": {
+    "title": "Balidaan — Remember the names",
+    "description": "An open archive of the lives and sacrifices of India's soldiers, airmen, sailors and police personnel, written and verified by the people who knew them."
+  },
+  "nav": {
+    "martyrs": "Martyrs",
+    "veterans": "Veterans",
+    "operations": "Operations",
+    "about": "About",
+    "contribute": "Contribute",
+    "search": "Search",
+    "menu": "Menu",
+    "close": "Close",
+    "switchLanguage": "हिन्दी",
+    "switchLanguageLabel": "Read in Hindi",
+    "skip": "Skip to content"
+  },
+  "home": {
+    "eyebrow": "An archive of India's fallen and its veterans",
+    "headline": "Remember the names.",
+    "lede": "Thousands of Indians gave their lives in uniform. Most of their stories were never written down. Balidaan is where they are kept: from childhood and schooling to postings, battles and the final day.",
+    "searchPlaceholder": "Search a name, regiment or district",
+    "searchButton": "Search",
+    "statProfiles": "Lives recorded",
+    "statForces": "Forces",
+    "statStates": "States",
+    "featured": "Featured story",
+    "readStory": "Read the story",
+    "recent": "Recently added",
+    "viewAll": "View all",
+    "browse": "Browse the archive",
+    "byForce": "By force",
+    "byOperation": "By war or operation",
+    "byState": "By home state",
+    "contributeTitle": "Do you know a story that should be told?",
+    "contributeText": "Families, comrades and researchers can apply to contribute. Every story is checked against sources before it is published.",
+    "contributeCta": "How contributing works"
+  },
+  "status": {
+    "MARTYRED": "Balidaan",
+    "VETERAN_LIVING": "Veteran",
+    "VETERAN_DECEASED": "Veteran"
+  },
+  "profile": {
+    "facts": "Facts",
+    "born": "Born",
+    "died": "Fell in service",
+    "diedVeteran": "Died",
+    "homeDistrict": "Home district",
+    "force": "Force",
+    "unit": "Unit",
+    "rank": "Rank",
+    "honours": "Honours",
+    "posthumous": "posthumous",
+    "operations": "Wars & operations",
+    "postings": "Postings",
+    "present": "present",
+    "sources": "Sources",
+    "sections": {
+      "earlyLife": "Early life",
+      "joining": "Joining the service",
+      "career": "Service",
+      "sacrifice": "The final day",
+      "sacrificeVeteran": "Act of valour",
+      "legacy": "Legacy"
+    },
+    "correction": "Spotted an error or have more information?",
+    "correctionCta": "Request a correction",
+    "translationMissing": "This story has not been translated yet. You are reading the original.",
+    "helpTranslate": "Help translate",
+    "sampleNotice": "Sample profile. This is placeholder content used to design the site and does not describe a real person.",
+    "related": "Also remembered"
+  },
+  "browse": {
+    "martyrsTitle": "Martyrs",
+    "martyrsLede": "Men and women of India's armed forces, central armed police and state police who fell in the line of duty.",
+    "veteransTitle": "Veterans",
+    "veteransLede": "Those who served, came home, and whose courage deserves to be remembered as well.",
+    "filterForce": "Force",
+    "filterState": "State",
+    "all": "All",
+    "count": "{count} profiles",
+    "countOne": "1 profile",
+    "empty": "No profiles match these filters yet."
+  },
+  "operations": {
+    "title": "Wars & operations",
+    "lede": "The conflicts, campaigns and incidents in which these lives were given.",
+    "linked": "{count} remembered",
+    "people": "Remembered from this operation",
+    "types": { "WAR": "War", "OPERATION": "Operation", "INCIDENT": "Incident" }
+  },
+  "search": {
+    "title": "Search",
+    "placeholder": "Name, regiment, operation or district",
+    "button": "Search",
+    "results": "{count} results for “{query}”",
+    "empty": "Nothing found for “{query}”. Try a surname, a regiment or a district.",
+    "hint": "Search works in English and Hindi."
+  },
+  "about": {
+    "title": "Why Balidaan exists",
+    "lede": "Every year, India adds names to its war memorials. We know a handful of them. Balidaan is an attempt to know the rest.",
+    "missionTitle": "The mission",
+    "mission": "To record, verify and preserve the life stories of Indian service personnel who died in the line of duty, and of veterans whose courage deserves to be remembered, so that no name is only a name.",
+    "howTitle": "How stories are verified",
+    "how": "Stories are written by approved contributors: family members, comrades, journalists and researchers who have shown proof of their connection or sources. Every submission and every edit is reviewed by a moderator before it is published, and every claim should be backed by a citation.",
+    "rolesTitle": "Who does what",
+    "roles": [
+      ["Readers", "Read, search and share every story. Report errors."],
+      ["Contributors", "Approved after showing proof. Submit new stories and suggest edits."],
+      ["Moderators", "Review submissions, apply edits and keep the tribute wall respectful."],
+      ["Administrators", "Approve contributors, manage the archive and its records."]
+    ],
+    "licenseTitle": "Licence",
+    "license": "Text on Balidaan is published under Creative Commons Attribution-ShareAlike 4.0. Photographs remain the property of their owners and are used with permission.",
+    "respectTitle": "What we do not publish",
+    "respect": "Operational details that could endanger serving personnel, home addresses or contact details of families, political commentary, or anything a family has asked us to remove."
+  },
+  "contribute": {
+    "title": "Contribute a story",
+    "lede": "If you knew someone whose story belongs here, or have researched one, you can apply to become a contributor.",
+    "steps": [
+      ["Apply", "Create an account and tell us your connection to the person: family, unit, research or journalism."],
+      ["Show proof", "Upload a document that supports it. It is seen only by administrators and deleted 90 days after a decision."],
+      ["Write", "Once approved, write the story section by section, with sources for every important fact."],
+      ["Review", "A moderator reviews it, may ask for changes, and publishes it."]
+    ],
+    "apply": "Apply to contribute",
+    "comingSoon": "Applications open soon.",
+    "guidelinesTitle": "Guidelines",
+    "guidelines": [
+      "Cite a source for every date, posting, award and account of action.",
+      "Write plainly and respectfully. Avoid sensational language.",
+      "Never include operational details about ongoing deployments.",
+      "Only upload photographs you have the right to share."
+    ]
+  },
+  "footer": {
+    "tagline": "Remember the names.",
+    "archive": "Archive",
+    "project": "Project",
+    "license": "Text licensed CC BY-SA 4.0. Photographs © their owners.",
+    "support": "To support families directly, give through official channels such as Bharat Ke Veer and the Armed Forces Battle Casualties Welfare Fund."
+  },
+  "notFound": {
+    "title": "This page could not be found.",
+    "text": "The story you are looking for may have moved, or may not have been written yet.",
+    "home": "Return home"
+  }
+}

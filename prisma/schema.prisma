@@ -1,0 +1,668 @@
+// Balidaan — database schema
+// Postgres (Supabase) + Prisma.
+// Connection URLs live in prisma.config.ts (Prisma 7 style) — set up during project init.
+//
+// Raw-SQL migrations we will add on top of this schema:
+//   - CREATE EXTENSION pg_trgm;  (fuzzy name search in English + Devanagari)
+//   - tsvector generated column + GIN index on ProfileTranslation (full-text search, 'simple' config)
+//   - trigram GIN indexes on Profile.nameEn / Profile.nameHi
+//   - Row Level Security policies on all tables (defence in depth; app enforces roles first)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────
+
+enum Role {
+  USER
+  CONTRIBUTOR // "superuser" — can submit new profiles & edit suggestions
+  MODERATOR
+  ADMIN
+}
+
+enum Locale {
+  en
+  hi
+}
+
+enum PersonStatus {
+  MARTYRED
+  VETERAN_LIVING // consent required
+  VETERAN_DECEASED
+}
+
+enum DatePrecision {
+  DAY
+  MONTH
+  YEAR
+}
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ConsentStatus {
+  NOT_REQUIRED
+  PENDING
+  GRANTED
+  WITHDRAWN
+}
+
+enum ForceCategory {
+  ARMED_FORCES // Army, Navy, Air Force
+  CAPF // CRPF, BSF, ITBP, SSB, CISF, Assam Rifles, NSG
+  POLICE // State / UT police
+  OTHER // Fire services, forest guards, etc.
+}
+
+enum Relationship {
+  FAMILY
+  UNIT_MEMBER
+  RESEARCHER
+  JOURNALIST
+  OTHER
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SubmissionType {
+  NEW_PROFILE
+  EDIT_SUGGESTION
+  TRANSLATION
+}
+
+enum SubmissionStatus {
+  DRAFT
+  PENDING
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+}
+
+enum SourceType {
+  BOOK
+  NEWS
+  GAZETTE
+  OFFICIAL
+  WEBSITE
+  FAMILY_DOCUMENT
+  INTERVIEW
+  OTHER
+}
+
+enum MediaKind {
+  PHOTO
+  NEWSPAPER
+  LETTER
+  DOCUMENT
+  OTHER
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  HIDDEN
+}
+
+enum OperationType {
+  WAR
+  OPERATION
+  INCIDENT
+}
+
+enum AwardCategory {
+  WARTIME_GALLANTRY // PVC, MVC, VrC
+  PEACETIME_GALLANTRY // Ashok, Kirti, Shaurya Chakra
+  DISTINGUISHED_SERVICE // PVSM, AVSM, Sena Medal, etc.
+  POLICE // President's Police Medal for Gallantry, etc.
+  OTHER
+}
+
+enum MemorialType {
+  MEMORIAL
+  STATUE
+  SCHOOL
+  ROAD
+  BUILDING
+  OTHER
+}
+
+enum ReportType {
+  CORRECTION
+  TAKEDOWN
+  ABUSE
+  COPYRIGHT
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+// ─────────────────────────────────────────────
+// Users & access
+// ─────────────────────────────────────────────
+
+model User {
+  id                   String    @id @db.Uuid // same as Supabase auth.users.id
+  email                String    @unique
+  displayName          String
+  avatarUrl            String?
+  role                 Role      @default(USER)
+  preferredLocale      Locale    @default(en)
+  approvedTributeCount Int       @default(0) // becomes trusted at 3
+  isTrusted            Boolean   @default(false)
+  bannedAt             DateTime?
+  banReason            String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  applications         ContributorApplication[] @relation("Applicant")
+  reviewedApplications ContributorApplication[] @relation("ApplicationReviewer")
+  submissions          Submission[]             @relation("SubmissionAuthor")
+  reviewedSubmissions  Submission[]             @relation("SubmissionReviewer")
+  submissionComments   SubmissionComment[]
+  appliedVersions      ProfileVersion[]
+  contributions        ProfileContributor[]
+  proofDocuments       ProofDocument[]
+  uploadedMedia        Media[]
+  candles              Candle[]
+  tributes             TributeMessage[]         @relation("TributeAuthor")
+  moderatedTributes    TributeMessage[]         @relation("TributeModerator")
+  reports              Report[]                 @relation("Reporter")
+  resolvedReports      Report[]                 @relation("ReportResolver")
+  bookmarks            Bookmark[]
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+}
+
+model ContributorApplication {
+  id                 String            @id @default(cuid())
+  applicantId        String            @db.Uuid
+  applicant          User              @relation("Applicant", fields: [applicantId], references: [id], onDelete: Cascade)
+  relationship       Relationship
+  relationshipDetail String? // e.g. "Younger brother", "Served with him in 13 JAK RIF"
+  subjectName        String? // who they want to write about
+  statement          String            @db.Text
+  status             ApplicationStatus @default(PENDING)
+  reviewerId         String?           @db.Uuid
+  reviewer           User?             @relation("ApplicationReviewer", fields: [reviewerId], references: [id])
+  reviewNote         String?           @db.Text
+  reviewedAt         DateTime?
+  createdAt          DateTime          @default(now())
+
+  documents ProofDocument[]
+
+  @@index([status])
+}
+
+// Private files (Supabase Storage, private bucket, signed URLs only).
+// Auto-deleted 90 days after the application/submission is decided.
+model ProofDocument {
+  id            String    @id @default(cuid())
+  uploadedById  String    @db.Uuid
+  uploadedBy    User      @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  applicationId String?
+  application   ContributorApplication? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  submissionId  String?
+  submission    Submission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  storagePath   String
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  deleteAfter   DateTime?
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([deleteAfter])
+}
+
+// ─────────────────────────────────────────────
+// Reference data (taxonomies) — admin managed
+// ─────────────────────────────────────────────
+
+model Force {
+  id        String        @id @default(cuid())
+  slug      String        @unique
+  nameEn    String
+  nameHi    String
+  shortName String? // "BSF", "IAF"
+  category  ForceCategory
+
+  units    Unit[]
+  profiles Profile[]
+}
+
+model Unit {
+  id      String @id @default(cuid())
+  slug    String
+  forceId String
+  force   Force  @relation(fields: [forceId], references: [id])
+  nameEn  String // "13 JAK RIF"
+  nameHi  String?
+
+  profiles Profile[]
+  postings Posting[]
+
+  @@unique([forceId, slug])
+}
+
+model State {
+  id     String @id @default(cuid())
+  code   String @unique // "UK", "PB"
+  slug   String @unique
+  nameEn String
+  nameHi String
+
+  districts District[]
+}
+
+model District {
+  id      String @id @default(cuid())
+  slug    String
+  stateId String
+  state   State  @relation(fields: [stateId], references: [id])
+  nameEn  String
+  nameHi  String
+
+  profiles Profile[]
+
+  @@unique([stateId, slug])
+}
+
+model Operation {
+  id        String        @id @default(cuid())
+  slug      String        @unique
+  nameEn    String // "Kargil War", "Operation Rakshak"
+  nameHi    String
+  type      OperationType
+  startDate DateTime?     @db.Date
+  endDate   DateTime?     @db.Date
+  summaryEn String?       @db.Text
+  summaryHi String?       @db.Text
+
+  participants ProfileOperation[]
+}
+
+model Award {
+  id            String        @id @default(cuid())
+  slug          String        @unique
+  nameEn        String
+  nameHi        String
+  category      AwardCategory
+  precedence    Int // lower = higher honour, for sorting
+  descriptionEn String?       @db.Text
+  descriptionHi String?       @db.Text
+
+  recipients ProfileAward[]
+}
+
+// ─────────────────────────────────────────────
+// Profiles (the core)
+// ─────────────────────────────────────────────
+
+model Profile {
+  id            String        @id @default(cuid())
+  slug          String        @unique // "vikram-batra-1974"
+  status        PersonStatus
+  publishStatus PublishStatus @default(DRAFT)
+  primaryLocale Locale        @default(en)
+
+  nameEn String
+  nameHi String? // stored in both scripts for search, even if story is in one language
+  rank   String?
+
+  forceId String
+  force   Force   @relation(fields: [forceId], references: [id])
+  unitId  String?
+  unit    Unit?   @relation(fields: [unitId], references: [id])
+
+  dateOfBirth          DateTime?      @db.Date
+  dateOfBirthPrecision DatePrecision?
+  birthPlace           String?
+  districtId           String? // home district → state via District
+  district             District?      @relation(fields: [districtId], references: [id])
+
+  dateOfDeath          DateTime?      @db.Date
+  dateOfDeathPrecision DatePrecision?
+  placeOfDeath         String?
+
+  photoId String? @unique
+  photo   Media?  @relation("ProfilePhoto", fields: [photoId], references: [id])
+
+  consentStatus          ConsentStatus @default(NOT_REQUIRED)
+  tributesEnabled        Boolean       @default(true)
+  writtenTributesEnabled Boolean       @default(true) // family can turn off
+  candleCount            Int           @default(0) // denormalised
+
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  translations ProfileTranslation[]
+  postings     Posting[]
+  operations   ProfileOperation[]
+  awards       ProfileAward[]
+  sources      Source[]
+  media        Media[]              @relation("ProfileMedia")
+  memorials    Memorial[]
+  versions     ProfileVersion[]
+  contributors ProfileContributor[]
+  submissions  Submission[]
+  candles      Candle[]
+  tributes     TributeMessage[]
+  reports      Report[]
+  bookmarks    Bookmark[]
+
+  @@index([status, publishStatus])
+  @@index([forceId])
+  @@index([districtId])
+  @@index([dateOfDeath])
+}
+
+// One row per language. Narrative sections are Tiptap JSON;
+// citations inside the JSON reference Source.id.
+model ProfileTranslation {
+  id                  String        @id @default(cuid())
+  profileId           String
+  profile             Profile       @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  locale              Locale
+  summary             String?       @db.Text // plain text, used for cards + SEO description
+  earlyLife           Json?
+  joiningService      Json?
+  career              Json?
+  sacrifice           Json? // "How they fell" / final act / for veterans: notable act
+  legacy              Json?
+  isMachineTranslated Boolean       @default(false)
+  publishStatus       PublishStatus @default(DRAFT)
+  updatedAt           DateTime      @updatedAt
+
+  @@unique([profileId, locale])
+}
+
+model Posting {
+  id         String    @id @default(cuid())
+  profileId  String
+  profile    Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  unitId     String?
+  unit       Unit?     @relation(fields: [unitId], references: [id])
+  locationEn String
+  locationHi String?
+  roleEn     String?
+  roleHi     String?
+  startDate  DateTime? @db.Date
+  endDate    DateTime? @db.Date
+  sortOrder  Int       @default(0)
+}
+
+model ProfileOperation {
+  profileId   String
+  profile     Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  operationId String
+  operation   Operation @relation(fields: [operationId], references: [id])
+  noteEn      String?   @db.Text
+  noteHi      String?   @db.Text
+
+  @@id([profileId, operationId])
+}
+
+model ProfileAward {
+  id         String  @id @default(cuid())
+  profileId  String
+  profile    Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  awardId    String
+  award      Award   @relation(fields: [awardId], references: [id])
+  year       Int?
+  posthumous Boolean @default(false)
+  citationEn String? @db.Text
+  citationHi String? @db.Text
+  sourceId   String?
+  source     Source? @relation(fields: [sourceId], references: [id])
+}
+
+model Source {
+  id            String     @id @default(cuid())
+  profileId     String
+  profile       Profile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  type          SourceType
+  title         String
+  author        String?
+  publisher     String?
+  url           String?
+  archiveUrl    String? // web.archive.org snapshot
+  publishedDate DateTime?  @db.Date
+  accessedAt    DateTime?  @db.Date
+  note          String?
+  createdAt     DateTime   @default(now())
+
+  awards ProfileAward[]
+}
+
+// Public images on Cloudflare R2.
+model Media {
+  id              String           @id @default(cuid())
+  profileId       String?
+  profile         Profile?         @relation("ProfileMedia", fields: [profileId], references: [id], onDelete: Cascade)
+  kind            MediaKind
+  storageKey      String // R2 object key
+  url             String
+  width           Int?
+  height          Int?
+  captionEn       String?
+  captionHi       String?
+  credit          String? // "Courtesy: family" / photographer
+  license         String? // "CC BY-SA 4.0", "Used with permission", ...
+  rightsConfirmed Boolean          @default(false) // uploader confirmed they have rights
+  status          ModerationStatus @default(PENDING)
+  uploadedById    String           @db.Uuid
+  uploadedBy      User             @relation(fields: [uploadedById], references: [id])
+  createdAt       DateTime         @default(now())
+
+  profilePhotoFor Profile? @relation("ProfilePhoto")
+  reports         Report[]
+}
+
+model Memorial {
+  id        String       @id @default(cuid())
+  profileId String
+  profile   Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  type      MemorialType
+  nameEn    String
+  nameHi    String?
+  location  String?
+}
+
+// Credit line: "Contributed by X (verified family member)" or anonymous.
+model ProfileContributor {
+  profileId        String
+  profile          Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  userId           String       @db.Uuid
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  relationship     Relationship
+  isAnonymous      Boolean      @default(false)
+  isVerifiedFamily Boolean      @default(false)
+  createdAt        DateTime     @default(now())
+
+  @@id([profileId, userId])
+}
+
+// Full snapshot every time a change is applied → page history + rollback.
+model ProfileVersion {
+  id            String      @id @default(cuid())
+  profileId     String
+  profile       Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  version       Int
+  snapshot      Json
+  changeSummary String
+  appliedById   String      @db.Uuid
+  appliedBy     User        @relation(fields: [appliedById], references: [id])
+  submissionId  String?     @unique
+  submission    Submission? @relation(fields: [submissionId], references: [id])
+  createdAt     DateTime    @default(now())
+
+  @@unique([profileId, version])
+}
+
+// ─────────────────────────────────────────────
+// Contribution workflow
+// ─────────────────────────────────────────────
+
+// One model for new profiles, edit suggestions and translations.
+// payload = proposed data (shape depends on type). Nothing touches the live
+// profile until a moderator/admin applies it → creates a ProfileVersion.
+model Submission {
+  id          String           @id @default(cuid())
+  type        SubmissionType
+  status      SubmissionStatus @default(DRAFT)
+  profileId   String? // null for NEW_PROFILE until approved
+  profile     Profile?         @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  locale      Locale
+  section     String? // which section an edit suggestion targets (optional)
+  payload     Json
+  note        String?          @db.Text // contributor's explanation
+  authorId    String           @db.Uuid
+  author      User             @relation("SubmissionAuthor", fields: [authorId], references: [id])
+  reviewerId  String?          @db.Uuid
+  reviewer    User?            @relation("SubmissionReviewer", fields: [reviewerId], references: [id])
+  reviewNote  String?          @db.Text
+  submittedAt DateTime?
+  reviewedAt  DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  comments       SubmissionComment[]
+  documents      ProofDocument[]
+  appliedVersion ProfileVersion?
+
+  @@index([status, type])
+  @@index([authorId])
+}
+
+model SubmissionComment {
+  id           String     @id @default(cuid())
+  submissionId String
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  authorId     String     @db.Uuid
+  author       User       @relation(fields: [authorId], references: [id])
+  body         String     @db.Text
+  createdAt    DateTime   @default(now())
+}
+
+// ─────────────────────────────────────────────
+// Tributes & community
+// ─────────────────────────────────────────────
+
+// One-click candle. Anonymous visitors allowed (deduped by hashed visitor id).
+model Candle {
+  id          String   @id @default(cuid())
+  profileId   String
+  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  userId      String?  @db.Uuid
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  visitorHash String?
+  createdAt   DateTime @default(now())
+
+  @@unique([profileId, userId])
+  @@unique([profileId, visitorHash])
+}
+
+// Written tribute. New users → PENDING; trusted users → APPROVED instantly.
+// 3 reports → auto HIDDEN until reviewed.
+model TributeMessage {
+  id             String           @id @default(cuid())
+  profileId      String
+  profile        Profile          @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  authorId       String           @db.Uuid
+  author         User             @relation("TributeAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  body           String           @db.VarChar(300)
+  status         ModerationStatus @default(PENDING)
+  reportCount    Int              @default(0)
+  hiddenByFamily Boolean          @default(false)
+  moderatedById  String?          @db.Uuid
+  moderatedBy    User?            @relation("TributeModerator", fields: [moderatedById], references: [id])
+  moderatedAt    DateTime?
+  createdAt      DateTime         @default(now())
+
+  reports Report[]
+
+  @@index([profileId, status])
+}
+
+// Corrections, takedown requests, abuse reports. Public form → reporter may be anonymous.
+model Report {
+  id             String          @id @default(cuid())
+  type           ReportType
+  status         ReportStatus    @default(OPEN)
+  profileId      String?
+  profile        Profile?        @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  tributeId      String?
+  tribute        TributeMessage? @relation(fields: [tributeId], references: [id], onDelete: Cascade)
+  mediaId        String?
+  media          Media?          @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  details        String          @db.Text
+  reporterId     String?         @db.Uuid
+  reporter       User?           @relation("Reporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  reporterEmail  String?
+  resolvedById   String?         @db.Uuid
+  resolvedBy     User?           @relation("ReportResolver", fields: [resolvedById], references: [id])
+  resolutionNote String?         @db.Text
+  resolvedAt     DateTime?
+  createdAt      DateTime        @default(now())
+
+  @@index([status, type])
+}
+
+model Bookmark {
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, profileId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // "application.approved", "submission.changes_requested", ...
+  title     String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+// Every privileged action: approvals, role changes, bans, deletes.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?  @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String // "submission.approve", "user.role_change", ...
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
